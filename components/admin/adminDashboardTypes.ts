@@ -71,7 +71,6 @@ type ReportSourceItem = {
   daysLate?: number;
   program?: string;
   batch?: string;
-  note?: string;
 };
 
 export type AdminReportsData = {

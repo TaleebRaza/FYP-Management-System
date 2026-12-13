@@ -18,6 +18,7 @@ import {
   recordPortalActivity,
 } from '../../../../lib/portalActivityLog';
 import { getPortalPause } from '../../../../lib/portalPause';
+import { PORTAL_TIME_ZONE } from '../../../../config/appSettings';
 import {
   isVivaSessionAccessRestricted,
   VIVA_ACTIVE_SESSION_ACCESS_ERROR,
@@ -203,7 +204,7 @@ const handler = NextAuth({
               );
             }
 
-            const currentMonth = new Date().toISOString().slice(0, 7);
+            const currentMonth = { $dateToString: { format: '%Y-%m', date: '$$NOW', timezone: PORTAL_TIME_ZONE } };
             const updateLoginCounters = (step: number | null) => User.updateOne(
               step === null ? { _id: user._id } : {
                 _id: user._id,
@@ -223,7 +224,6 @@ const handler = NextAuth({
                     ],
                   },
                   lastLoginMonth: currentMonth,
-                  lastLoginAt: '$$NOW',
                   ...(step === null ? {} : { authenticatorLastStep: step }),
                 },
               }],

@@ -54,6 +54,6 @@ export const REPORT_OPTIONS: ReportOption[] = [
   {
     id: 'supervisorLoginCounts',
     label: 'Supervisor Login Activity',
-    description: 'Shows how many times each supervisor has logged in this month.',
+    description: 'Successful sign-ins per supervisor this month (Pakistan time).',
   },
 ];

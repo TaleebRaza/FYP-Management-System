@@ -14,6 +14,13 @@ test('CSV reports include a stable header and blank notes', () => {
   );
 });
 
+test('supervisor login CSV contains only the supervisor and count', () => {
+  assert.equal(
+    buildCsv([{ label: 'Supervisor A', value: 0, note: 'Legacy last login' }], 'supervisorLoginCounts'),
+    '"Supervisor","Logins"\n"Supervisor A","0"'
+  );
+});
+
 test('CSV reports escape quotes, commas, and line breaks without losing content', () => {
   const csv = buildCsv([
     {

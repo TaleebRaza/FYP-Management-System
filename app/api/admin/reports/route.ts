@@ -314,7 +314,7 @@ export async function GET(req: NextRequest) {
         (stage) => !('$lookup' in stage) && !('$set' in stage)
       )),
       needsSupervisors ? User.find({ role: 'supervisor' })
-        .select('_id name rollNo monthlyLoginCount lastLoginMonth lastLoginAt')
+        .select('_id name rollNo monthlyLoginCount lastLoginMonth')
         .lean<SupervisorLoginRow[]>() : Promise.resolve([] as SupervisorLoginRow[]),
       needsSupervisors ? Promise.resolve(null) : User.countDocuments({ role: 'supervisor' }),
       Project.aggregate<ProjectReportRow>([

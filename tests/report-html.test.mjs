@@ -59,3 +59,14 @@ test('empty HTML reports render a clear empty state', () => {
 
   assert.match(html, /No data available for this report\./);
 });
+
+test('supervisor login HTML omits notes from both the chart and table', () => {
+  const html = buildReportHtml(
+    {},
+    { id: 'supervisorLoginCounts', label: 'Supervisor Login Activity', description: 'Monthly logins' },
+    [{ label: 'Supervisor A', value: 0, note: 'Legacy last login' }]
+  );
+  assert.match(html, /<th>Supervisor<\/th><th>Logins<\/th>/);
+  assert.match(html, /<tr><td>Supervisor A<\/td><td>0<\/td><\/tr>/);
+  assert.doesNotMatch(html, /Legacy last login|<th>Note<\/th>/);
+});

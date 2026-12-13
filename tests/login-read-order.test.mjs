@@ -42,6 +42,7 @@ test('locked logins never read credentials, verify passwords or run the legacy s
     },
     '../../../../lib/portalActivityLog': {},
     '../../../../lib/portalPause': { getPortalPause: async () => ({ paused: false }) },
+    '../../../../config/appSettings': { PORTAL_TIME_ZONE: 'Asia/Karachi' },
     '../../../../lib/vivaAccessRestriction': {},
   };
   vm.runInNewContext(code, {

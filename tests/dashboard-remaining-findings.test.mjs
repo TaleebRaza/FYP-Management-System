@@ -3,10 +3,10 @@ import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import vm from 'node:vm';
 import ts from 'typescript';
-import { importTypeScriptModule } from './support/importTypeScript.mjs';
+import { importTypeScriptModule, importTypeScriptModuleWithDependencies } from './support/importTypeScript.mjs';
 
 const admission = await importTypeScriptModule('lib/workAdmission.ts');
-const supervisorLoginReport = await importTypeScriptModule('lib/supervisorLoginReport.ts');
+const supervisorLoginReport = await importTypeScriptModuleWithDependencies('lib/supervisorLoginReport.ts');
 
 async function loadModule(path, modules) {
   const source = await readFile(new URL(`../${path}`, import.meta.url), 'utf8');

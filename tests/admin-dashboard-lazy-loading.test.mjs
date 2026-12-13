@@ -14,4 +14,6 @@ test('admin heavy data and review code load only when opened', async () => {
   assert.match(reportsHook, /getAdminOverviewSummary\(\)/);
   assert.doesNotMatch(reportsHook, /setTimeout\([^)]*loadReports/);
   assert.match(reportsHook, /if \(!data && !isLoading\) await refreshReports\(\)/);
+  assert.match(reportsHook, /if \(reportId !== 'supervisorLoginCounts'\) reportCache.current.set/);
+  assert.match(reportsHook, /if \(!isLoading && selectedReportId === 'supervisorLoginCounts'\) await loadReports\(selectedReportId\)/);
 });

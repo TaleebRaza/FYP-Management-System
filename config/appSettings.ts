@@ -1,3 +1,5 @@
+export const PORTAL_TIME_ZONE = 'Asia/Karachi';
+
 export const APP_SETTINGS = {
   // The maximum number of slots a supervisor can hold
   MAX_SLOTS_PER_SUPERVISOR: 30,
@@ -15,7 +17,7 @@ export const APP_SETTINGS = {
   LATE_REGISTRATION: {
     ENABLED: true,
     DEADLINE_DATE: '2026-07-13',
-    TIME_ZONE: 'Asia/Karachi',
+    TIME_ZONE: PORTAL_TIME_ZONE,
     FINE_PER_DAY: 10,
   },
 };

@@ -61,7 +61,7 @@ export function useAdminReports(showDialog: ShowDialog, overviewVisible = true) 
     try {
       const loaded = await getAdminReports(reportId, controller.signal);
       if (controller.signal.aborted) return;
-      reportCache.current.set(reportId, loaded);
+      if (reportId !== 'supervisorLoginCounts') reportCache.current.set(reportId, loaded);
       setData(loaded);
     } catch (error) {
       if (controller.signal.aborted) return;
@@ -123,7 +123,8 @@ export function useAdminReports(showDialog: ShowDialog, overviewVisible = true) 
   const openReports = useCallback(async () => {
     setIsOpen(true);
     if (!data && !isLoading) await refreshReports();
-  }, [data, isLoading, refreshReports]);
+    else if (!isLoading && selectedReportId === 'supervisorLoginCounts') await loadReports(selectedReportId);
+  }, [data, isLoading, loadReports, refreshReports, selectedReportId]);
 
   const closeReports = useCallback(() => setIsOpen(false), []);
 
@@ -154,7 +155,7 @@ export function useAdminReports(showDialog: ShowDialog, overviewVisible = true) 
   }, [data, rows, selectedReport]);
 
   const downloadCsvReport = useCallback(() => {
-    const csv = buildCsv(rows);
+    const csv = buildCsv(rows, selectedReport.id);
     downloadTextFile(csv, `${selectedReport.id}-report.csv`, 'text/csv');
   }, [rows, selectedReport.id]);
 
