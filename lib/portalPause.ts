@@ -9,6 +9,7 @@ export type PortalStatus = {
   paused: boolean;
   reason: string;
   authenticatorEnabled: boolean;
+  passwordChangesPaused: boolean;
 };
 
 const PORTAL_PAUSE_CACHE_MS = 5_000;
@@ -32,12 +33,13 @@ export async function getPortalPause(): Promise<PortalStatus> {
   const read = (async () => {
     await connectToDatabase();
     const config = await SystemConfig.findOne({ configKey: PORTAL_CONFIG_KEY })
-      .select('portalPaused portalPauseReason authenticatorEnabled')
+      .select('portalPaused portalPauseReason authenticatorEnabled passwordChangesPaused')
       .lean();
     const value = {
       paused: config?.portalPaused === true,
       reason: String(config?.portalPauseReason || DEFAULT_PORTAL_PAUSE_REASON),
       authenticatorEnabled: config?.authenticatorEnabled !== false,
+      passwordChangesPaused: config?.passwordChangesPaused === true,
     };
     if (readGeneration === portalPauseCacheGeneration) {
       cachedPortalPause = { value, expiresAt: Date.now() + PORTAL_PAUSE_CACHE_MS };

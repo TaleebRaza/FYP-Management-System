@@ -87,12 +87,15 @@ function setup(overrides = {}) {
       }
       return options.returnDocument === 'before' ? before : structuredClone(record);
     } }),
-    updateOne: async (filter, update) => {
-      const record = state.users.find((item) => matches(item, filter, now));
-      if (!record) return { modifiedCount: 0 };
-      Object.assign(record, update.$set);
-      for (const [key, count] of Object.entries(update.$inc || {})) record[key] = (record[key] || 0) + count;
-      return { modifiedCount: 1 };
+    updateOne: (filter, update) => {
+      const exec = async () => {
+        const record = state.users.find((item) => matches(item, filter, now));
+        if (!record) return { modifiedCount: 0 };
+        Object.assign(record, update.$set);
+        for (const [key, count] of Object.entries(update.$inc || {})) record[key] = (record[key] || 0) + count;
+        return { modifiedCount: 1 };
+      };
+      return { exec, then: (resolve, reject) => exec().then(resolve, reject) };
     },
   };
   const rateExports = {};
@@ -129,6 +132,11 @@ function setup(overrides = {}) {
           if (state.beforeHash) await state.beforeHash();
           return password.hashPassword(...args);
         } },
+        '../passwordChangePause': {
+          PASSWORD_CHANGES_PAUSED: 'Password changes are temporarily paused.',
+          arePasswordChangesPaused: async () => Boolean(state.paused),
+          withPasswordWrite: async (write) => state.paused ? null : write(),
+        },
         '../portalActivityLog': {
           isPortalActivityActorRole: () => true,
           recordPortalActivity: async (entry) => {
@@ -158,6 +166,26 @@ function setup(overrides = {}) {
   };
 }
 const headers = new Headers();
+
+test('the pause blocks code issuance and verification and prevents an in-flight reset from writing', async () => {
+  const flow = setup({ password: 'old-hash' });
+  flow.state.paused = true;
+  assert.equal((await flow.requestPasswordReset({ email }, headers)).status, 403);
+  assert.equal(flow.state.sent.length, 0);
+  flow.state.paused = false;
+  await flow.requestPasswordReset({ email }, headers);
+  flow.state.paused = true;
+  assert.equal((await flow.verifyPasswordResetOtp(input(flow.code()), headers)).status, 403);
+  flow.state.paused = false;
+  const verified = await flow.verifyPasswordResetOtp(input(flow.code()), headers);
+  const reset = completion(verified.body.resetToken);
+  flow.state.beforeHash = () => { flow.state.paused = true; };
+  assert.equal((await flow.completePasswordReset(reset, headers)).status, 403);
+  assert.equal(flow.user.password, 'old-hash');
+  flow.state.beforeHash = undefined;
+  flow.state.paused = false;
+  assert.equal((await flow.completePasswordReset(reset, headers)).status, 200);
+});
 
 
 test('validation rejects malformed codes, old payloads, and passwords submitted with only an OTP', () => {

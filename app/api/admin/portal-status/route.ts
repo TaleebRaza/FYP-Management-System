@@ -48,22 +48,24 @@ export async function PATCH(req: NextRequest) {
 
     const json = await readBoundedJson(req, JSON_BODY_LIMITS.control);
     if (!json.ok) return json.response;
-    const body = json.value as { authenticatorEnabled?: unknown } | null;
-    if (typeof body?.authenticatorEnabled !== 'boolean') {
-      return NextResponse.json({ error: 'Choose whether the authenticator is on or off.' }, { status: 400 });
-    }
-    const { authenticatorEnabled } = body;
+    const body = json.value as { authenticatorEnabled?: unknown; passwordChangesPaused?: unknown } | null;
+    const setting = typeof body?.passwordChangesPaused === 'boolean' && body.authenticatorEnabled === undefined
+      ? { passwordChangesPaused: body.passwordChangesPaused }
+      : typeof body?.authenticatorEnabled === 'boolean' && body.passwordChangesPaused === undefined
+        ? { authenticatorEnabled: body.authenticatorEnabled }
+        : null;
+    if (!setting) return NextResponse.json({ error: 'Choose one setting to update.' }, { status: 400 });
 
     await SystemConfig.updateOne(
       { configKey: PORTAL_CONFIG_KEY },
-      { $set: { authenticatorEnabled } },
+      { $set: setting },
       { upsert: true }
     );
     invalidatePortalPauseCache();
 
-    return NextResponse.json({ authenticatorEnabled });
+    return NextResponse.json(setting);
   } catch (error) {
-    console.error('Authenticator setting update error:', error);
-    return NextResponse.json({ error: 'Unable to change the authenticator setting.' }, { status: 500 });
+    console.error('Portal setting update error:', error);
+    return NextResponse.json({ error: 'Unable to save the portal setting.' }, { status: 500 });
   }
 }

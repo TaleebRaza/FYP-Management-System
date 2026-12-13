@@ -23,6 +23,7 @@ import FineManagementPanel from '../admin/FineManagementPanel';
 import AdminOverviewSection from '../admin/AdminOverviewSection';
 import AdminHeadlineSection from '../admin/AdminHeadlineSection';
 import AdminStudentsSection from '../admin/AdminStudentsSection';
+import StudentImport from '../admin/StudentImport';
 import StudentMessagesPanel from '../messages/StudentMessagesPanel';
 import AdminSupervisorsSection, {
   SupervisorSlotEditorDialog,
@@ -90,6 +91,8 @@ const AdminDashboard = ({
   onPortalPauseChange,
   authenticatorEnabled,
   onAuthenticatorChange,
+  passwordChangesPaused,
+  onPasswordChangesPause,
 }: AdminDashboardProps) => {
   const [activeTab, setActiveTab] = useState<AdminTab>('overview');
   const [studentsOpened, setStudentsOpened] = useState(false);
@@ -150,6 +153,28 @@ const AdminDashboard = ({
     });
   };
 
+  const updatePortalSetting = async (setting: { authenticatorEnabled: boolean } | { passwordChangesPaused: boolean }) => {
+    setIsUpdatingPortal(true);
+    try {
+      const response = await fetch('/api/admin/portal-status', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(setting),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error);
+      if ('authenticatorEnabled' in setting) onAuthenticatorChange?.(result.authenticatorEnabled);
+      else onPasswordChangesPause?.(result.passwordChangesPaused);
+    } catch (error) {
+      showDialog({
+        title: 'Portal setting could not be saved',
+        message: error instanceof Error ? error.message : 'Please try again.',
+      });
+    } finally {
+      setIsUpdatingPortal(false);
+    }
+  };
+
   const toggleAuthenticator = () => {
     if (authenticatorEnabled === undefined) return;
     const enabled = !authenticatorEnabled;
@@ -162,26 +187,7 @@ const AdminDashboard = ({
         ? 'Students who have already enrolled can use their codes again. Other students must set up the app before using the portal.'
         : 'Students can sign in with a password and use the portal without setting up the app. Existing setups are kept.',
       confirmLabel: action,
-      onConfirm: async () => {
-        setIsUpdatingPortal(true);
-        try {
-          const response = await fetch('/api/admin/portal-status', {
-            method: 'PATCH',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ authenticatorEnabled: enabled }),
-          });
-          const result = await response.json();
-          if (!response.ok) throw new Error(result.error);
-          onAuthenticatorChange?.(result.authenticatorEnabled);
-        } catch (error) {
-          showDialog({
-            title: 'Authenticator setting could not be saved',
-            message: error instanceof Error ? error.message : 'Please try again.',
-          });
-        } finally {
-          setIsUpdatingPortal(false);
-        }
-      },
+      onConfirm: () => updatePortalSetting({ authenticatorEnabled: enabled }),
     });
   };
 
@@ -356,9 +362,10 @@ const AdminDashboard = ({
           </div>
         )}
 
-        {activeTab === 'students' && (
-          <div>
-            <AdminStudentsSection
+        {studentsOpened && (
+          <div hidden={activeTab !== 'students'}>
+            <StudentImport paused={passwordChangesPaused} visible={activeTab === 'students'} showDialog={showDialog} refreshStudents={students.refreshStudents} />
+            {activeTab === 'students' && <AdminStudentsSection
               students={students.students}
               search={students.search}
               onSearchChange={students.setSearch}
@@ -377,7 +384,7 @@ const AdminDashboard = ({
               onUpdateProgram={students.handleUpdateProgram}
               onUpdateBatch={students.handleUpdateBatch}
               onToggleStatus={students.handleToggleStatus}
-            />
+            />}
           </div>
         )}
 
@@ -418,6 +425,23 @@ const AdminDashboard = ({
             >
               <LockKeyhole size={16} />
               {authenticatorEnabled === false ? 'Turn on authenticator' : 'Turn off authenticator'}
+            </Button>
+          </div>
+          <div className="mt-6 border-t border-[var(--color-border)] pt-5">
+            <h3 className="font-semibold">Password changes</h3>
+            <p className="mt-2 text-sm text-[var(--color-text-muted)]" role="status">
+              {passwordChangesPaused === undefined ? 'Checking password change status…' : passwordChangesPaused
+                ? 'Paused for all accounts. Student CSV imports are paused too.'
+                : 'Password changes are allowed.'}
+            </p>
+            <Button
+              className="mt-4"
+              variant="outline"
+              disabled={isUpdatingPortal || passwordChangesPaused === undefined}
+              onClick={() => updatePortalSetting({ passwordChangesPaused: !passwordChangesPaused })}
+            >
+              <LockKeyhole size={16} />
+              {passwordChangesPaused ? 'Resume password changes' : 'Pause password changes'}
             </Button>
           </div>
         </section>}

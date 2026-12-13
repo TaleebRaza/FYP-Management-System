@@ -9,6 +9,7 @@ import { consumeRateLimitDimensions, rateLimitRejection } from '../rateLimit';
 import { hashPassword } from '../security/password';
 import { isPortalActivityActorRole, recordPortalActivity } from '../portalActivityLog';
 import { isEmailConfigured, sendNotificationEmail } from '../mailer';
+import { arePasswordChangesPaused, PASSWORD_CHANGES_PAUSED, withPasswordWrite } from '../passwordChangePause';
 import {
   parsePasswordResetCompletionInput,
   parsePasswordResetOtpInput,
@@ -26,6 +27,7 @@ const REQUEST_MESSAGE = 'If an eligible account exists, you will receive a reset
 
 type PasswordResetServiceResult = { status: number; body: Record<string, unknown>; headers?: HeadersInit };
 const result = (status: number, body: Record<string, unknown>): PasswordResetServiceResult => ({ status, body });
+const pausedResult = () => result(403, { error: PASSWORD_CHANGES_PAUSED });
 
 export async function requestPasswordReset(
   input: unknown,
@@ -41,6 +43,7 @@ export async function requestPasswordReset(
   const { email } = parsed.value;
   const limit = await consumeRateLimitDimensions('reset-request', email, headers, 20);
   if (!limit.allowed) return rateLimitRejection('Too many requests. Please try again later.', limit.resetAt);
+  if (await arePasswordChangesPaused()) return pausedResult();
 
   try {
     await dispatchPasswordReset(email);
@@ -112,6 +115,7 @@ export async function verifyPasswordResetOtp(input: unknown, headers: Headers): 
   const { email, otp } = parsed.value;
   const limit = await consumeRateLimitDimensions('reset-verify', email, headers, 30);
   if (!limit.allowed) return rateLimitRejection('Too many attempts. Please try again later.', limit.resetAt);
+  if (await arePasswordChangesPaused()) return pausedResult();
 
   // Reserve an attempt before comparing, so concurrent requests cannot bypass the limit.
   const user = await User.findOneAndUpdate({
@@ -145,19 +149,22 @@ export async function completePasswordReset(input: unknown, headers: Headers): P
   const { email, resetToken, newPassword } = parsed.value;
   const limit = await consumeRateLimitDimensions('reset-complete', email, headers, 30);
   if (!limit.allowed) return rateLimitRejection('Too many attempts. Please try again later.', limit.resetAt);
+  if (await arePasswordChangesPaused()) return pausedResult();
 
   const grant = hashResetGrant(email, resetToken);
   const filter = { ...passwordResetAccountFilter(email), resetCode: grant, resetCodeExpiry: { $gt: new Date() } };
   const user = await User.findOne(filter).select('_id role name rollNo');
   const invalidGrant = { error: 'Recovery has expired or already been used. Request a new code.' };
   if (!user) return result(400, invalidGrant);
-  const update = await User.updateOne({ _id: user._id, ...filter, $expr: { $gt: ['$resetCodeExpiry', '$$NOW'] } }, {
+  const password = await hashPassword(newPassword);
+  const update = await withPasswordWrite((session) => User.updateOne({ _id: user._id, ...filter, $expr: { $gt: ['$resetCodeExpiry', '$$NOW'] } }, {
     $set: {
-      password: await hashPassword(newPassword), resetCode: null, resetCodeExpiry: null,
+      password, resetCode: null, resetCodeExpiry: null,
       lastPasswordChange: new Date(),
     },
     $inc: { sessionVersion: 1 },
-  });
+  }, { session }).exec());
+  if (!update) return pausedResult();
   if (update.modifiedCount !== 1) return result(400, invalidGrant);
 
   if (isPortalActivityActorRole(user.role)) {

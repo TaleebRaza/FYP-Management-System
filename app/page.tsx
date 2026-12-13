@@ -226,12 +226,17 @@ export default function App() {
           portalPauseReason={portalStatus?.reason}
           onPortalPauseChange={(paused, reason) => setPortalStatus((current) => ({
             authenticatorEnabled: current?.authenticatorEnabled ?? true,
+            passwordChangesPaused: current?.passwordChangesPaused ?? false,
             paused,
             reason,
           }))}
           authenticatorEnabled={portalStatus?.authenticatorEnabled}
           onAuthenticatorChange={(authenticatorEnabled) => setPortalStatus((current) =>
             current && { ...current, authenticatorEnabled }
+          )}
+          passwordChangesPaused={portalStatus?.passwordChangesPaused}
+          onPasswordChangesPause={(passwordChangesPaused) => setPortalStatus((current) =>
+            current && { ...current, passwordChangesPaused }
           )}
         />
       );

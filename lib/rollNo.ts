@@ -11,6 +11,10 @@ export function isValidRollNo(value: unknown) {
   return ROLL_NO_PATTERN.test(normalizeRollNo(value));
 }
 
+export function getBatchFromRollNo(rollNo: string) {
+  return `${rollNo.startsWith('F') ? 'Fall' : 'Spring'} 20${rollNo.slice(1, 3)}`;
+}
+
 function escapeRegex(value: string) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
