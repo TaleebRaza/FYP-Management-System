@@ -17,12 +17,14 @@ export default function LoginView({
   portalPaused = false,
   portalPauseReason,
   authenticatorEnabled = true,
+  passwordChangesPaused,
 }: {
   onRegister: () => void;
   showDialog: ShowDialog;
   portalPaused?: boolean;
   portalPauseReason?: string;
   authenticatorEnabled?: boolean;
+  passwordChangesPaused?: boolean;
 }) {
   const [isResetMode, setIsResetMode] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
@@ -32,6 +34,7 @@ export default function LoginView({
   const cooldown = useRetryCountdown();
   const remaining = normalizeRollNo(rollNo) === blockedRollNo ? cooldown.remaining : '';
   const passwordMode = portalPaused || !authenticatorEnabled || usePassword;
+  const canResetPassword = !portalPaused && passwordChangesPaused === false;
 
   const handleLogin = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -112,7 +115,7 @@ export default function LoginView({
       </section>
 
       <section className="mx-auto w-full max-w-md">
-        {isResetMode ? (
+        {canResetPassword && isResetMode ? (
           <PasswordResetFlow
             showDialog={showDialog}
             onBack={() => setIsResetMode(false)}
@@ -206,13 +209,13 @@ export default function LoginView({
                   >
                     {passwordMode ? 'Use authenticator code' : 'Use password'}
                   </button>}
-                  <button
+                  {canResetPassword && <button
                     type="button"
                     onClick={() => setIsResetMode(true)}
                     className="text-sm font-semibold text-[var(--color-text-strong)] underline-offset-4 transition-colors hover:text-[var(--color-accent)] hover:underline"
                   >
                     Forgot password?
-                  </button>
+                  </button>}
                 </div>}
 
                 <button

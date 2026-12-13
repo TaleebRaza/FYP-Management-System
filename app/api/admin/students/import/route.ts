@@ -7,11 +7,7 @@ import { buildRollNoRegex, getBatchFromRollNo, isValidRollNo, normalizeRollNo } 
 import { PROGRAM_MAP } from '../../../../../config/appSettings';
 import { STUDENT_IMPORT_BCRYPT_COST, STUDENT_IMPORT_MAX_ROWS, type StudentImportRow } from '../../../../../lib/studentImport';
 import { createProjectWithUniqueInviteCode } from '../../../../../lib/projectCreation';
-import {
-  arePasswordChangesPaused,
-  PASSWORD_CHANGES_PAUSED,
-  withPasswordWrite,
-} from '../../../../../lib/passwordChangePause';
+import { withSharedWriteTransaction } from '../../../../../lib/transaction';
 
 const noStore = { headers: { 'Cache-Control': 'no-store' } };
 
@@ -39,9 +35,6 @@ export async function POST(req: NextRequest) {
     if (!await requireCurrentUser(req, ['admin'])) {
       return NextResponse.json({ error: 'Administrator access is required.' }, { status: 403 });
     }
-    if (await arePasswordChangesPaused()) {
-      return NextResponse.json({ error: PASSWORD_CHANGES_PAUSED }, { status: 403 });
-    }
     const json = await readBoundedJson(req, JSON_BODY_LIMITS.bulk);
     if (!json.ok) return json.response;
     const input = json.value as { rollNumbers?: unknown; rows?: unknown } | null;
@@ -62,14 +55,9 @@ export async function POST(req: NextRequest) {
     }
 
     const results = [];
-    let paused = false;
     for (const { row, rollNo, passwordHash, student } of rows) {
-      if (paused) {
-        results.push({ row, rollNo, error: PASSWORD_CHANGES_PAUSED });
-        continue;
-      }
       try {
-        const result = await withPasswordWrite(async (session) => {
+        const result = await withSharedWriteTransaction(async (session) => {
           const matches = await User.find({ rollNo: buildRollNoRegex(rollNo) })
             .select('_id role').limit(2).session(session).lean();
           if (matches.length > 1 || (matches[0] && matches[0].role !== 'student')) {
@@ -92,8 +80,7 @@ export async function POST(req: NextRequest) {
           await createProjectWithUniqueInviteCode({ supervisorId: null, members: [account._id] }, session);
           return { status: 'created' };
         });
-        if (!result) paused = true;
-        results.push({ row, rollNo, ...(result ?? { error: PASSWORD_CHANGES_PAUSED }) });
+        results.push({ row, rollNo, ...result });
       } catch {
         results.push({ row, rollNo, error: 'Could not apply this row. Check the account and retry this row.' });
       }

@@ -1,10 +1,19 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ShowDialog } from '../../app/_components/PortalDialog';
-import type { StudentImportRow } from '../../lib/studentImport';
+import { PROGRAM_MAP } from '../../config/appSettings';
+import { STUDENT_IMPORT_MAX_ROWS, type StudentImportRow } from '../../lib/studentImport';
 import { prepareStudentImport } from '../../lib/studentImportCsv';
-import { Button } from '../ui';
+import { Button, DashboardPanel, SectionHeader } from '../ui';
+
+const csvColumns = [
+  ['Student Name', 'Full name, for example Ayesha Khan'],
+  ['Roll No', 'F24-0001 for Fall 2024 or S24-0001 for Spring 2024'],
+  ['Full CNIC', '13 digits, with or without dashes. Keep leading zeros.'],
+  ['Program', Object.keys(PROGRAM_MAP).join(', ')],
+  ['Date of Birth', 'YYYY-MM-DD, for example 2004-03-09'],
+];
 
 type ImportResult = {
   row: number;
@@ -24,8 +33,7 @@ async function postImport(body: { rollNumbers: string[] } | { rows: StudentImpor
   return data;
 }
 
-export default function StudentImport({ paused, visible, showDialog, refreshStudents }: {
-  paused?: boolean;
+export default function StudentImport({ visible, showDialog, refreshStudents }: {
   visible: boolean;
   showDialog: ShowDialog;
   refreshStudents: () => unknown;
@@ -34,6 +42,7 @@ export default function StudentImport({ paused, visible, showDialog, refreshStud
   const [importing, setImporting] = useState(false);
   const [report, setReport] = useState<ImportResult[] | null>(null);
   const [canDismiss, setCanDismiss] = useState(false);
+  const fileInput = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (!report || !visible) return;
@@ -50,6 +59,7 @@ export default function StudentImport({ paused, visible, showDialog, refreshStud
       confirmLabel: 'Import CSV',
       onConfirm: async () => {
         setFile(null);
+        if (fileInput.current) fileInput.current.value = '';
         setImporting(true);
         try {
           if (file.size > 256 * 1024) throw new Error('Choose a CSV file smaller than 256 KiB.');
@@ -74,30 +84,46 @@ export default function StudentImport({ paused, visible, showDialog, refreshStud
   const created = report?.filter((row) => row.status === 'created').length ?? 0;
   const updated = report?.filter((row) => row.status === 'updated').length ?? 0;
   return (
-    <section className="mb-5 space-y-3 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-5">
-      <h2 className="text-lg font-semibold">Import student accounts</h2>
-      <label className="block text-sm" htmlFor="student-import-csv">Student CSV file</label>
-      <p id="student-csv-columns" className="text-sm text-[var(--color-text-muted)]">
-        Student Name, Roll No, Full CNIC, Program, and Date of Birth (YYYY-MM-DD). Batch is calculated from the roll number.
-        The CSV, CNICs, and dates of birth stay on this device.
-      </p>
-      {paused && <p role="status" className="text-sm">Resume password changes before importing students.</p>}
-      <div className="flex flex-wrap items-center gap-3">
-        <input
-          id="student-import-csv"
-          aria-describedby="student-csv-columns"
-          type="file"
-          accept=".csv,text/csv"
-          disabled={paused !== false || importing || report !== null}
-          onChange={(event) => {
-            setFile(event.currentTarget.files?.[0] ?? null);
-            event.currentTarget.value = '';
-          }}
-        />
-        {file && <span className="text-sm" role="status">{file.name}</span>}
-        <Button disabled={!file || paused !== false || importing || report !== null} onClick={confirmImport}>
-          {importing ? 'Importing…' : 'Import CSV'}
-        </Button>
+    <DashboardPanel className="space-y-5">
+      <SectionHeader
+        title="Import Students"
+        description="Create student accounts or replace passwords for existing roll numbers using one CSV file."
+      />
+      <div className="grid gap-5 lg:grid-cols-2">
+        <section aria-labelledby="student-csv-columns">
+          <h3 id="student-csv-columns" className="font-semibold">Required CSV columns</h3>
+          <dl className="mt-2 divide-y divide-[var(--color-border)] rounded-xl border border-[var(--color-border)] text-sm">
+            {csvColumns.map(([name, example]) => (
+              <div key={name} className="grid gap-1 px-3 py-2 sm:grid-cols-[8rem_1fr]">
+                <dt className="font-semibold">{name}</dt>
+                <dd className="text-[var(--color-text-muted)]">{example}</dd>
+              </div>
+            ))}
+          </dl>
+          <p className="mt-2 text-sm text-[var(--color-text-muted)]">
+            Batch is calculated from the roll number. If you include a Batch column, it must match.
+          </p>
+        </section>
+        <section className="space-y-3 self-start rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-muted)] p-4">
+          <label className="block font-semibold" htmlFor="student-import-csv">Student CSV file</label>
+          <p id="student-csv-limits" className="text-sm text-[var(--color-text-muted)]">
+            Include one header row and up to {STUDENT_IMPORT_MAX_ROWS} students. The file limit is 256 KiB.
+          </p>
+          <input
+            ref={fileInput}
+            id="student-import-csv"
+            aria-describedby="student-csv-limits student-csv-columns"
+            type="file"
+            accept=".csv,text/csv"
+            className="block w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-2 text-sm file:mr-3 file:cursor-pointer file:rounded-md file:border-0 file:bg-[var(--color-surface-muted)] file:px-3 file:py-1.5 file:font-semibold"
+            disabled={importing || report !== null}
+            onChange={(event) => setFile(event.currentTarget.files?.[0] ?? null)}
+          />
+          <p className="text-sm text-[var(--color-text-muted)]">The CSV, CNICs, and dates of birth stay on this device.</p>
+          <Button disabled={!file || importing || report !== null} onClick={confirmImport}>
+            {importing ? 'Importing…' : 'Import CSV'}
+          </Button>
+        </section>
       </div>
       {report && (
         <section aria-label="Student import report" className="space-y-3 border-t border-[var(--color-border)] pt-3">
@@ -112,6 +138,6 @@ export default function StudentImport({ paused, visible, showDialog, refreshStud
           <Button variant="outline" disabled={!canDismiss} onClick={() => setReport(null)}>Dismiss</Button>
         </section>
       )}
-    </section>
+    </DashboardPanel>
   );
 }

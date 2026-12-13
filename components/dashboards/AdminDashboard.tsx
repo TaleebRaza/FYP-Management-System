@@ -9,6 +9,7 @@ import {
   ClipboardCheck,
   ClipboardList,
   GraduationCap,
+  FileUp,
   LayoutDashboard,
   LockKeyhole,
   MessagesSquare,
@@ -72,6 +73,7 @@ type AdminTab =
   | 'overview'
   | 'supervisors'
   | 'students'
+  | 'import-students'
   | 'messages'
   | 'reviews'
   | 'logs'
@@ -228,6 +230,14 @@ const AdminDashboard = ({
       onClick: () => openTab('students'),
     },
     {
+      id: 'import-students',
+      label: 'Import Students',
+      section: 'People',
+      icon: <FileUp size={18} />,
+      active: activeTab === 'import-students',
+      onClick: () => openTab('import-students'),
+    },
+    {
       id: 'reviews',
       label: 'Project Reviews',
       mobileLabel: 'Reviews',
@@ -362,10 +372,8 @@ const AdminDashboard = ({
           </div>
         )}
 
-        {studentsOpened && (
-          <div hidden={activeTab !== 'students'}>
-            <StudentImport paused={passwordChangesPaused} visible={activeTab === 'students'} showDialog={showDialog} refreshStudents={students.refreshStudents} />
-            {activeTab === 'students' && <AdminStudentsSection
+        {activeTab === 'students' && (
+          <AdminStudentsSection
               students={students.students}
               search={students.search}
               onSearchChange={students.setSearch}
@@ -384,9 +392,12 @@ const AdminDashboard = ({
               onUpdateProgram={students.handleUpdateProgram}
               onUpdateBatch={students.handleUpdateBatch}
               onToggleStatus={students.handleToggleStatus}
-            />}
-          </div>
+          />
         )}
+
+        <div hidden={activeTab !== 'import-students'}>
+          <StudentImport visible={activeTab === 'import-students'} showDialog={showDialog} refreshStudents={students.refreshStudents} />
+        </div>
 
         {hasOpenedReviews && (
           <div hidden={activeTab !== 'reviews'}>
@@ -428,11 +439,11 @@ const AdminDashboard = ({
             </Button>
           </div>
           <div className="mt-6 border-t border-[var(--color-border)] pt-5">
-            <h3 className="font-semibold">Password changes</h3>
+            <h3 className="font-semibold">Self-service password reset</h3>
             <p className="mt-2 text-sm text-[var(--color-text-muted)]" role="status">
               {passwordChangesPaused === undefined ? 'Checking password change status…' : passwordChangesPaused
-                ? 'Paused for all accounts. Student CSV imports are paused too.'
-                : 'Password changes are allowed.'}
+                ? 'Self-service resets are paused. Admins can still update student passwords through Import Students.'
+                : 'Users can reset their passwords from the sign-in screen.'}
             </p>
             <Button
               className="mt-4"

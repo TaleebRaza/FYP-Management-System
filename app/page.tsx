@@ -322,6 +322,7 @@ export default function App() {
         portalPaused={portalStatus?.paused}
         portalPauseReason={portalStatus?.reason}
         authenticatorEnabled={portalStatus?.authenticatorEnabled}
+        passwordChangesPaused={portalStatus?.passwordChangesPaused}
       />
     );
   }, [status, session, isDarkMode, isRegistering, supervisorsList, showDialog, registrationPolicy, loadRegistrationPolicy, portalStatus]);
