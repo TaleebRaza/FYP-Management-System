@@ -47,6 +47,7 @@ const StudentCommunicationSection = dynamic(() => import('../student/StudentComm
 const StudentVivaWorkspace = dynamic(() => import('../student/StudentVivaWorkspace'), {
   loading: () => <p role="status">Loading Viva workspace...</p>,
 });
+const StudentProfileCompletion = dynamic(() => import('../student/StudentProfileCompletion'));
 
 const StudentDashboard = ({ isDarkMode = false, authenticatorEnabled = true, onToggleTheme, session, showDialog }: StudentDashboardProps) => {
   const [isVivaView, setIsVivaView] = useState(false);
@@ -268,6 +269,10 @@ const StudentDashboard = ({ isDarkMode = false, authenticatorEnabled = true, onT
         </p>
       </div>
     );
+  }
+
+  if (data?.incompleteProfile) {
+    return <StudentProfileCompletion profile={data.incompleteProfile} onComplete={fetchData} />;
   }
 
   if (isVivaView) {

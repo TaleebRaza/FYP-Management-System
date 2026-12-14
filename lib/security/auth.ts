@@ -7,6 +7,7 @@ import User from '../../models/User';
 import { isSameOriginMutation } from './origin';
 import { isVivaSessionAccessRestricted } from '../vivaAccessRestriction';
 import { getPortalPause } from '../portalPause';
+import { hasStudentName, isValidStudentProgram } from '../studentProfile';
 
 export type UserRole = 'admin' | 'supervisor' | 'student';
 
@@ -15,6 +16,8 @@ type CurrentUserBase = {
   role: UserRole;
   name: string;
   rollNo: string;
+  program?: string;
+  batch?: string;
   sessionVersion: number;
   authenticatorEnrolled: boolean;
 };
@@ -23,6 +26,11 @@ export type CurrentUser<ExtraFields extends object = Record<never, never>> =
   CurrentUserBase & ExtraFields;
 
 const USER_ROLES: UserRole[] = ['admin', 'supervisor', 'student'];
+
+type StudentAccessOptions = {
+  allowUnenrolledStudent?: boolean;
+  allowIncompleteProfile?: boolean;
+};
 
 export async function getCurrentUser<ExtraFields extends object = Record<never, never>>(
   req: NextRequest,
@@ -39,6 +47,7 @@ export async function getCurrentUser<ExtraFields extends object = Record<never, 
   await connectToDatabase();
   const query = User.findOne({ _id: token.id, isActive: true })
     .select('_id role name rollNo sessionVersion')
+    .select('program batch')
     .select('+authenticatorEnrolledAt');
   if (extraProjection) query.select(extraProjection);
   const user = await query.lean();
@@ -66,10 +75,14 @@ export async function requireCurrentUser<ExtraFields extends object = Record<nev
   req: NextRequest,
   allowedRoles?: UserRole[],
   extraProjection?: string,
-  allowUnenrolledStudent = false
+  { allowUnenrolledStudent, allowIncompleteProfile }: StudentAccessOptions = {}
 ): Promise<CurrentUser<ExtraFields> | null> {
   const currentUser = await getCurrentUser<ExtraFields>(req, extraProjection, allowUnenrolledStudent);
   if (!currentUser) return null;
+  if (currentUser.role === 'student' && !allowIncompleteProfile
+    && (!hasStudentName(currentUser.name, currentUser.rollNo)
+      || !isValidStudentProgram(currentUser.program?.trim() || '')
+      || !currentUser.batch?.trim())) return null;
 
   const [portal, vivaAccessRestricted] = await Promise.all([
     currentUser.role === 'admin' ? Promise.resolve(null) : getPortalPause(),

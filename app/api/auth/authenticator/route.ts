@@ -35,7 +35,10 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
-  const student = await requireCurrentUser(req, ['student'], undefined, true);
+  const student = await requireCurrentUser(req, ['student'], undefined, {
+    allowUnenrolledStudent: true,
+    allowIncompleteProfile: true,
+  });
   if (!student) return reply({ error: 'Authenticator setup is unavailable for this session.' }, 403);
   if (!(await getPortalPause()).authenticatorEnabled) return reply({ error: 'Authenticator setup is turned off.' }, 403);
   const body = await readBoundedJson(req, JSON_BODY_LIMITS.control);
@@ -85,7 +88,10 @@ export async function POST(req: NextRequest) {
 }
 
 export async function PUT(req: NextRequest) {
-  const student = await requireCurrentUser(req, ['student'], undefined, true);
+  const student = await requireCurrentUser(req, ['student'], undefined, {
+    allowUnenrolledStudent: true,
+    allowIncompleteProfile: true,
+  });
   if (!student) return reply({ error: 'Authenticator setup is unavailable for this session.' }, 403);
   if (!(await getPortalPause()).authenticatorEnabled) return reply({ error: 'Authenticator setup is turned off.' }, 403);
   const body = await readBoundedJson(req, JSON_BODY_LIMITS.control);

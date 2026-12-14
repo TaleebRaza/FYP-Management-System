@@ -3,7 +3,7 @@ import mongoose from 'mongoose';
 import { withTransaction } from './transaction';
 
 import connectToDatabase from './mongodb';
-import { PROGRAM_MAP } from '../config/appSettings';
+import { isValidStudentBatch, isValidStudentProgram } from './studentProfile';
 
 import User from '../models/User';
 import Project from '../models/Project';
@@ -13,7 +13,6 @@ import { createProjectWithUniqueInviteCode } from './projectCreation';
 import { deleteProjectAndUpdateVivas } from './vivaScheduling';
 
 const PROGRAM_BATCH_CHANGE_COOLDOWN_MS = 24 * 60 * 60 * 1000;
-const MIN_BATCH_YEAR = 2021;
 
 
 type AcademicResetActor = 'admin' | 'student';
@@ -34,20 +33,6 @@ export class AcademicResetError extends Error {
     this.name = 'AcademicResetError';
     this.statusCode = statusCode;
   }
-}
-
-function isValidProgram(program: string) {
-  return Object.prototype.hasOwnProperty.call(PROGRAM_MAP, program);
-}
-
-function isValidBatch(batch: string) {
-  const match = /^(Spring|Fall) (20\d{2})$/.exec(batch);
-  if (!match) return false;
-
-  const year = Number(match[2]);
-  const maxYear = new Date().getFullYear() + 1;
-
-  return year >= MIN_BATCH_YEAR && year <= maxYear;
 }
 
 function formatCooldown(ms: number) {
@@ -94,11 +79,11 @@ export async function resetStudentAcademicInfo({
     const finalProgram = providedProgram ? String(newProgram).trim().toUpperCase() : currentProgram;
     const finalBatch = providedBatch ? String(newBatch).trim() : currentBatch;
 
-    if (providedProgram && !isValidProgram(finalProgram)) {
+    if (providedProgram && !isValidStudentProgram(finalProgram)) {
       throw new AcademicResetError('Invalid program selected.', 400);
     }
 
-    if (providedBatch && !isValidBatch(finalBatch)) {
+    if (providedBatch && !isValidStudentBatch(finalBatch)) {
       throw new AcademicResetError('Invalid batch selected.', 400);
     }
 

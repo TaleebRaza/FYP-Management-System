@@ -5,5 +5,5 @@ export type StudentImportRow = {
   row: number;
   rollNo: string;
   passwordHash: string;
-  student?: { name: string; program: string };
+  student?: { name?: string; program?: string };
 };

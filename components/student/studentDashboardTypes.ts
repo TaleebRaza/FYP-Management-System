@@ -4,6 +4,7 @@ import type { FineRestrictionPolicy } from '../../types/registrationPolicy';
 import type { ProjectRatings } from '../../config/projectRatings';
 import type { VivaStudentResultDto } from '../../lib/vivaResults';
 import type { VivaStudentSessionDto } from '../../lib/vivaScheduling';
+import type { StudentProfile } from '../../lib/studentProfile';
 
 export type WordTemplate = {
   id: string;
@@ -91,6 +92,7 @@ export type AvailableSupervisor = {
 };
 
 export type StudentDashboardData = {
+  incompleteProfile?: StudentProfile;
   student?: StudentSummary;
   supervisor?: SupervisorSummary;
   project?: StudentProjectSummary;

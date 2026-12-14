@@ -11,6 +11,7 @@ import {
   normalizeRollNo,
 } from '../../../lib/rollNo';
 import { PROGRAM_MAP } from '../../../config/appSettings';
+import { hasStudentName } from '../../../lib/studentProfile';
 import { calculateLateRegistrationFine } from '../../../lib/lateRegistrationFine';
 import RegistrationPolicy from '../../../models/RegistrationPolicy';
 import {
@@ -60,7 +61,7 @@ export async function POST(req: NextRequest) {
     const normalizedProgram = String(program || 'BSCS').trim().toUpperCase();
     const normalizedBatch = normalizeText(batch, 20);
 
-    if (!normalizedName || !normalizedEmail || !normalizedRollNo || !normalizedPassword || !normalizedBatch) {
+    if (!hasStudentName(normalizedName, normalizedRollNo) || !normalizedEmail || !normalizedRollNo || !normalizedPassword || !normalizedBatch) {
       return NextResponse.json(
         { error: 'Name, email, roll number, password, and batch are required.' },
         { status: 400 }

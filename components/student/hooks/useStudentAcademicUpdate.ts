@@ -3,6 +3,7 @@
 import { refreshAfterSave } from '../../refreshAfterSave';
 
 import { useCallback, useMemo, useState } from 'react';
+import { getStudentBatchOptions } from '../../../lib/studentProfile';
 import { updateStudentAcademicInfo } from '../api/studentWorkflowApi';
 import type { AcademicForm, StudentDashboardProps } from '../studentDashboardTypes';
 
@@ -39,15 +40,7 @@ export function useStudentAcademicUpdate({
     batch: '',
   });
 
-  const batchOptions = useMemo(() => {
-    const options: string[] = [];
-    const maxYear = new Date().getFullYear() + 1;
-    for (let year = 2021; year <= maxYear; year++) {
-      options.push(`Spring ${year}`);
-      options.push(`Fall ${year}`);
-    }
-    return options;
-  }, []);
+  const batchOptions = useMemo(() => getStudentBatchOptions(), []);
 
   const openAcademicEditor = useCallback(() => {
     setAcademicForm({

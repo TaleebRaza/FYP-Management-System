@@ -29,6 +29,17 @@ test('CSV validation rejects ambiguity and malformed data without echoing the se
   assert.match(parseStudentImportCsv([header, ...Array(201).fill(row('F24-0005'))].join('\n')).error, /200/);
 });
 
+test('only roll number and CNIC columns are required, and optional student fields can be blank', () => {
+  const minimal = parseStudentImportCsv('Roll No,CNIC\nF24-0020,0123400123456');
+  const partial = parseStudentImportCsv(`${header}\n,F24-0021,0123400123456,BSCS\nStudent,F24-0022,0123400123456,`);
+  assert.deepEqual(minimal.rows[0].student, { name: undefined, program: undefined });
+  assert.deepEqual(partial.rows.map(({ student }) => student), [
+    { name: undefined, program: 'BSCS' },
+    { name: 'Student', program: undefined },
+  ]);
+  assert.match(parseStudentImportCsv('Roll No,Program\nF24-0020,BSCS').error, /Full CNIC/);
+});
+
 test('the client ignores legacy birth dates and sends salted hashes with profile fields only for new accounts', async () => {
   const { rows, rejected } = await prepareStudentImport([
     `${header},Date of Birth`,

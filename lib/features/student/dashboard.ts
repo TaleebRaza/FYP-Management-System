@@ -12,8 +12,6 @@ import { getConfirmedVivaSchedulesForStudent } from '../../vivaScheduling';
 
 export type StudentDashboardFields = FineRestrictedUser & {
   email?: string;
-  program?: string;
-  batch?: string;
   semester?: string;
   notificationsEnabled?: boolean;
   isActive?: boolean;
@@ -23,7 +21,7 @@ export type StudentDashboardFields = FineRestrictedUser & {
 export type StudentDashboardUser = CurrentUser<StudentDashboardFields>;
 
 export const STUDENT_DASHBOARD_AUTH_FIELDS =
-  'email program batch semester notificationsEnabled isActive lateRegistrationDays lateRegistrationFine lateRegistrationFineStatus lateRegistrationFineResolvedAt registrationPunishment';
+  'email semester notificationsEnabled isActive lateRegistrationDays lateRegistrationFine lateRegistrationFineStatus lateRegistrationFineResolvedAt registrationPunishment';
 
 export async function getStudentDashboard(student: StudentDashboardUser) {
   const fineRestriction = buildFineRestriction(student);

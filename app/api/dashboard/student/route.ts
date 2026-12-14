@@ -41,7 +41,8 @@ import { AcademicResetError, resetStudentAcademicInfo } from '../../../../lib/ac
 import { enqueueDeletedProjectStorage } from '../../../../lib/projectStorageCleanup';
 import { deleteProjectAndUpdateVivas } from '../../../../lib/vivaScheduling';
 import { findSharedStorageKeys } from '../../../../lib/storageReferenceSafety';
-import { requireCurrentUser } from '../../../../lib/security/auth';
+import { requireCurrentUser, type CurrentUser } from '../../../../lib/security/auth';
+import { hasStudentName, isValidStudentBatch, isValidStudentProgram } from '../../../../lib/studentProfile';
 import { JSON_BODY_LIMITS, readBoundedJson } from '../../../../lib/security/request';
 import { createProjectWithUniqueInviteCode } from '../../../../lib/projectCreation';
 import { escapeHtml, isRecord, normalizeText } from '../../../../lib/security/input';
@@ -69,12 +70,23 @@ export const dynamic = 'force-dynamic';
 
 const NAME_CHANGE_COOLDOWN_MS = 24 * 60 * 60 * 1000;
 
+function readStudentProfile(student: CurrentUser) {
+  const program = student.program?.trim() || '';
+  return {
+    name: hasStudentName(student.name, student.rollNo) ? student.name : '',
+    program: isValidStudentProgram(program) ? program : '',
+    batch: student.batch?.trim() || '',
+  };
+}
+
 export async function GET(req: NextRequest) {
   try {
+    const finesOnly = req.nextUrl.searchParams.get('scope') === 'fines';
     const currentUser = await requireCurrentUser<StudentDashboardFields>(
       req,
       ['student'],
-      STUDENT_DASHBOARD_AUTH_FIELDS
+      STUDENT_DASHBOARD_AUTH_FIELDS,
+      { allowIncompleteProfile: !finesOnly }
     );
     if (!currentUser) {
       return NextResponse.json({ error: 'Unauthorized student request.' }, { status: 401 });
@@ -84,9 +96,10 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: 'Invalid student account.' }, { status: 400 });
     }
 
-    const data = req.nextUrl.searchParams.get('scope') === 'fines'
-      ? await readStudentFines(currentUser)
-      : await getStudentDashboard(currentUser);
+    const profile = readStudentProfile(currentUser);
+    const data = !profile.name || !profile.program || !profile.batch
+      ? { incompleteProfile: profile }
+      : finesOnly ? await readStudentFines(currentUser) : await getStudentDashboard(currentUser);
     return NextResponse.json(
       data,
       {
@@ -189,9 +202,9 @@ export async function POST(req: NextRequest) {
   let release: (() => void) | undefined;
   try {
     const json = await readBoundedJson(req, JSON_BODY_LIMITS.form);
-    const proposal = json.ok && isRecord(json.value) && json.value.action === 'submitProject'
-      ? readProposalSubmission(json.value)
-      : null;
+    const body = json.ok && isRecord(json.value) ? json.value : null;
+    const completingProfile = body?.action === 'completeProfile';
+    const proposal = body?.action === 'submitProject' ? readProposalSubmission(body) : null;
     if (proposal && !(proposal instanceof Response)) {
       try {
         release = await workAdmission.proposal();
@@ -204,28 +217,69 @@ export async function POST(req: NextRequest) {
         });
       }
     }
-    const currentUser = await requireCurrentUser<NonNullable<Parameters<typeof buildFineRestriction>[0]>>(
-      req, ['student'], proposal && !(proposal instanceof Response)
-        ? 'lateRegistrationDays lateRegistrationFine lateRegistrationFineStatus registrationPunishment'
-        : undefined
+    const currentUser = await requireCurrentUser<NonNullable<Parameters<typeof buildFineRestriction>[0]> & { updatedAt?: Date }>(
+      req, ['student'], completingProfile ? 'updatedAt'
+        : proposal && !(proposal instanceof Response)
+          ? 'lateRegistrationDays lateRegistrationFine lateRegistrationFineStatus registrationPunishment'
+          : undefined,
+      { allowIncompleteProfile: completingProfile }
     );
     if (!currentUser) {
       return NextResponse.json({ error: 'Unauthorized student request.' }, { status: 401 });
     }
 
     if (!json.ok) return json.response;
-    const body = json.value;
-    if (!isRecord(body)) {
+    if (!body) {
       return NextResponse.json({ error: 'Invalid student action.' }, { status: 400 });
     }
     const action = body.action;
+
+    if (action === 'completeProfile') {
+      const profile = readStudentProfile(currentUser);
+      const fields: Partial<typeof profile> = {};
+      if (!profile.name) {
+        const name = typeof body.name === 'string' ? body.name.trim() : '';
+        if (name.length > 100 || !hasStudentName(name, currentUser.rollNo)) {
+          return NextResponse.json({ error: 'Enter your full name, up to 100 characters.' }, { status: 400 });
+        }
+        fields.name = name;
+      }
+      if (!profile.program) {
+        const program = typeof body.program === 'string' ? body.program.trim().toUpperCase() : '';
+        if (!isValidStudentProgram(program)) {
+          return NextResponse.json({ error: 'Select a valid program.' }, { status: 400 });
+        }
+        fields.program = program;
+      }
+      if (!profile.batch) {
+        const batch = typeof body.batch === 'string' ? body.batch.trim() : '';
+        if (!isValidStudentBatch(batch)) {
+          return NextResponse.json({ error: 'Select a valid batch.' }, { status: 400 });
+        }
+        fields.batch = batch;
+      }
+      if (Object.keys(fields).length) {
+        const saved = await User.updateOne({
+          _id: currentUser.id,
+          role: 'student',
+          isActive: true,
+          sessionVersion: currentUser.sessionVersion === 0 ? { $in: [0, null] } : currentUser.sessionVersion,
+          updatedAt: currentUser.updatedAt ?? null,
+        }, { $set: fields }, { runValidators: true });
+        if (!saved.matchedCount) {
+          return NextResponse.json({ error: 'Your account changed. Refresh the page and try again.' }, { status: 409 });
+        }
+      }
+      return NextResponse.json({ message: 'Profile completed.' });
+    }
+
     if (typeof action !== 'string' || !['updateName', 'updateProgramBatch', 'resetProject', 'changeSupervisor', 'assignSupervisor', 'submitProject'].includes(action)) {
       return NextResponse.json({ error: 'Unknown student action.' }, { status: 400 });
     }
 
     if (action === 'updateName') {
       const normalizedName = normalizeText(body.name, 100);
-      if (!normalizedName) {
+      if (!hasStudentName(normalizedName, currentUser.rollNo)) {
         return NextResponse.json({ error: 'Enter your name.' }, { status: 400 });
       }
 

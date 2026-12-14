@@ -42,8 +42,8 @@ export function parseStudentImportCsv(csv: string) {
     const indexes = headers.flatMap((name, index) => aliases.some((alias) => alias === name) ? [index] : []);
     return { key, indexes };
   });
-  if (columns.some(({ key, indexes }) => indexes.length > 1 || (key !== 'batch' && !indexes.length))) {
-    return { error: 'Use one column each for Student Name, Roll No, Full CNIC, and Program. Batch is optional.' };
+  if (columns.some(({ key, indexes }) => indexes.length > 1 || ((key === 'rollNo' || key === 'cnic') && !indexes.length))) {
+    return { error: 'Use one column each for Roll No and Full CNIC. Student Name, Program, and Batch are optional.' };
   }
   const indexes = Object.fromEntries(columns.map(({ key, indexes }) => [key, indexes[0]]));
   const rollNumbers = new Set<string>();
@@ -62,10 +62,10 @@ export function parseStudentImportCsv(csv: string) {
     if (!validRollNo) return invalid('Roll number must match F24-0001 or S24-0001.');
     if (duplicates.has(rollNo)) return invalid('Duplicate roll number in this file.');
 
-    const name = cells[indexes.name].trim();
-    if (!name || name.length > 100) return invalid('Student name must contain 1 to 100 characters.');
-    const program = cells[indexes.program].trim().toUpperCase();
-    if (!Object.hasOwn(PROGRAM_MAP, program)) return invalid('Unknown program code.');
+    const name = cells[indexes.name]?.trim();
+    if (name && name.length > 100) return invalid('Student name must contain at most 100 characters.');
+    const program = cells[indexes.program]?.trim().toUpperCase();
+    if (program && !Object.hasOwn(PROGRAM_MAP, program)) return invalid('Unknown program code.');
     const batch = getBatchFromRollNo(rollNo);
     const suppliedBatch = cells[indexes.batch]?.trim();
     if (suppliedBatch && suppliedBatch.toLowerCase() !== batch.toLowerCase()) {
@@ -74,7 +74,7 @@ export function parseStudentImportCsv(csv: string) {
     const cnic = cells[indexes.cnic].trim();
     if (!/^(?:\d{13}|\d{5}-\d{7}-\d)$/.test(cnic)) return invalid('Full CNIC must contain 13 digits.');
     const password = cnic.replaceAll('-', '').slice(5, 12);
-    return { row, rollNo, student: { name, program }, password };
+    return { row, rollNo, student: { name: name || undefined, program: program || undefined }, password };
   }) };
 }
 

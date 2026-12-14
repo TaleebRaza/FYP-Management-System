@@ -1,3 +1,5 @@
+import type { StudentProfile } from '../../../lib/studentProfile';
+
 export type StudentWorkflowResponse = {
   message?: string;
   error?: string;
@@ -115,4 +117,15 @@ export async function updateStudentName(name: string): Promise<StudentWorkflowRe
     throw new Error(readError(data, 'Failed to update name.'));
   }
   return data;
+}
+export async function completeStudentProfile(profile: StudentProfile): Promise<void> {
+  const response = await fetch('/api/dashboard/student', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action: 'completeProfile', ...profile }),
+  });
+  if (!response.ok) {
+    const data = await readJson<StudentWorkflowResponse>(response);
+    throw new Error(readError(data, 'Failed to complete your profile.'));
+  }
 }

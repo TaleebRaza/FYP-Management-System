@@ -8,10 +8,8 @@ import { prepareStudentImport } from '../../lib/studentImportCsv';
 import { Button, DashboardPanel, SectionHeader } from '../ui';
 
 const csvColumns = [
-  ['Student Name', 'Full name, for example Ayesha Khan'],
   ['Roll No', 'F24-0001 for Fall 2024 or S24-0001 for Spring 2024'],
   ['Full CNIC', '13 digits, with or without dashes. Keep leading zeros.'],
-  ['Program', Object.keys(PROGRAM_MAP).join(', ')],
 ];
 
 type ImportResult = {
@@ -100,7 +98,9 @@ export default function StudentImport({ visible, showDialog, refreshStudents }: 
             ))}
           </dl>
           <p className="mt-2 text-sm text-[var(--color-text-muted)]">
+            Student Name and Program are optional. Program codes are {Object.keys(PROGRAM_MAP).join(', ')}.
             Batch is calculated from the roll number. If you include a Batch column, it must match.
+            Students complete missing profile details when they sign in.
           </p>
         </section>
         <section className="space-y-3 self-start rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-muted)] p-4">

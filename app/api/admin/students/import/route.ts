@@ -25,9 +25,10 @@ function isImportRow(value: unknown): value is StudentImportRow {
     return false;
   }
   if (student === undefined) return true;
-  return Boolean(student && typeof student === 'object' && Object.keys(student).length === 2
-    && typeof student.name === 'string' && student.name.trim() && student.name.length <= 100
-    && typeof student.program === 'string' && Object.hasOwn(PROGRAM_MAP, student.program));
+  return Boolean(student && typeof student === 'object' && !Array.isArray(student)
+    && Object.keys(student).every((key) => key === 'name' || key === 'program')
+    && (student.name === undefined || (typeof student.name === 'string' && student.name.trim() && student.name.length <= 100))
+    && (student.program === undefined || (typeof student.program === 'string' && Object.hasOwn(PROGRAM_MAP, student.program))));
 }
 
 export async function POST(req: NextRequest) {
@@ -74,7 +75,15 @@ export async function POST(req: NextRequest) {
           if (await RollNumberClaim.exists({ _id: rollNo }).session(session)) {
             return { error: 'Roll number is already reserved.' };
           }
-          const account = new User({ ...student, rollNo, batch: getBatchFromRollNo(rollNo), role: 'student', password: passwordHash });
+          // The roll number serves as the display name until the student supplies one.
+          const account = new User({
+            name: student.name ?? rollNo,
+            program: student.program,
+            rollNo,
+            batch: getBatchFromRollNo(rollNo),
+            role: 'student',
+            password: passwordHash,
+          });
           await RollNumberClaim.create([{ _id: rollNo, studentId: account._id }], { session });
           await account.save({ session });
           await createProjectWithUniqueInviteCode({ supervisorId: null, members: [account._id] }, session);
