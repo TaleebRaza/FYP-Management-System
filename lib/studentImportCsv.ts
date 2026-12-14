@@ -7,7 +7,6 @@ const HEADERS = {
   rollNo: ['student roll no', 'roll no', 'roll number'],
   cnic: ['cnic full', 'full cnic', 'cnic'],
   program: ['program'],
-  birthDate: ['date of birth'],
   batch: ['batch'],
 } as const;
 
@@ -44,7 +43,7 @@ export function parseStudentImportCsv(csv: string) {
     return { key, indexes };
   });
   if (columns.some(({ key, indexes }) => indexes.length > 1 || (key !== 'batch' && !indexes.length))) {
-    return { error: 'Use one column each for Student Name, Roll No, Full CNIC, Program, and Date of Birth. Batch is optional.' };
+    return { error: 'Use one column each for Student Name, Roll No, Full CNIC, and Program. Batch is optional.' };
   }
   const indexes = Object.fromEntries(columns.map(({ key, indexes }) => [key, indexes[0]]));
   const rollNumbers = new Set<string>();
@@ -74,13 +73,7 @@ export function parseStudentImportCsv(csv: string) {
     }
     const cnic = cells[indexes.cnic].trim();
     if (!/^(?:\d{13}|\d{5}-\d{7}-\d)$/.test(cnic)) return invalid('Full CNIC must contain 13 digits.');
-    const birthDate = cells[indexes.birthDate].trim();
-    const date = new Date(`${birthDate}T00:00:00Z`);
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(birthDate) || !Number.isFinite(date.getTime())
-      || date.toISOString().slice(0, 10) !== birthDate) {
-      return invalid('Date of birth must be a valid date in YYYY-MM-DD format.');
-    }
-    const password = cnic.replaceAll('-', '').slice(5, 12) + birthDate.slice(-2);
+    const password = cnic.replaceAll('-', '').slice(5, 12);
     return { row, rollNo, student: { name, program }, password };
   }) };
 }

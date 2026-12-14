@@ -12,7 +12,6 @@ const csvColumns = [
   ['Roll No', 'F24-0001 for Fall 2024 or S24-0001 for Spring 2024'],
   ['Full CNIC', '13 digits, with or without dashes. Keep leading zeros.'],
   ['Program', Object.keys(PROGRAM_MAP).join(', ')],
-  ['Date of Birth', 'YYYY-MM-DD, for example 2004-03-09'],
 ];
 
 type ImportResult = {
@@ -119,7 +118,9 @@ export default function StudentImport({ visible, showDialog, refreshStudents }: 
             disabled={importing || report !== null}
             onChange={(event) => setFile(event.currentTarget.files?.[0] ?? null)}
           />
-          <p className="text-sm text-[var(--color-text-muted)]">The CSV, CNICs, and dates of birth stay on this device.</p>
+          <p className="text-sm text-[var(--color-text-muted)]">
+            The password is the middle seven digits of the CNIC. The CSV and CNICs stay on this device.
+          </p>
           <Button disabled={!file || importing || report !== null} onClick={confirmImport}>
             {importing ? 'Importing…' : 'Import CSV'}
           </Button>
