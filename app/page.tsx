@@ -9,7 +9,6 @@ import { AnimatePresence } from 'framer-motion';
 
 import SessionIntro from '../components/ui/SessionIntro';
 import LoginView from '../components/auth/LoginView';
-import { StudentAuthenticatorGate } from '../components/auth/AuthenticatorSetup';
 import type { PortalStatus } from '../lib/portalPause';
 import RegisterView, {
   type RegistrationSupervisor,
@@ -225,15 +224,10 @@ export default function App() {
           portalPaused={portalStatus?.paused}
           portalPauseReason={portalStatus?.reason}
           onPortalPauseChange={(paused, reason) => setPortalStatus((current) => ({
-            authenticatorEnabled: current?.authenticatorEnabled ?? true,
             passwordChangesPaused: current?.passwordChangesPaused ?? false,
             paused,
             reason,
           }))}
-          authenticatorEnabled={portalStatus?.authenticatorEnabled}
-          onAuthenticatorChange={(authenticatorEnabled) => setPortalStatus((current) =>
-            current && { ...current, authenticatorEnabled }
-          )}
           passwordChangesPaused={portalStatus?.passwordChangesPaused}
           onPasswordChangesPause={(passwordChangesPaused) => setPortalStatus((current) =>
             current && { ...current, passwordChangesPaused }
@@ -267,15 +261,13 @@ export default function App() {
 
   if (role === 'student') {
     return (
-      <StudentAuthenticatorGate key={`${session.user.id}:${portalStatus?.authenticatorEnabled !== false}`}>
-        <StudentDashboard
-          isDarkMode={isDarkMode}
-          onToggleTheme={() => setIsDarkMode((current) => !current)}
-          session={session}
-          showDialog={showDialog}
-          authenticatorEnabled={portalStatus?.authenticatorEnabled}
-        />
-      </StudentAuthenticatorGate>
+      <StudentDashboard
+        key={session.user.id}
+        isDarkMode={isDarkMode}
+        onToggleTheme={() => setIsDarkMode((current) => !current)}
+        session={session}
+        showDialog={showDialog}
+      />
     );
   }
 
@@ -321,7 +313,6 @@ export default function App() {
         showDialog={showDialog}
         portalPaused={portalStatus?.paused}
         portalPauseReason={portalStatus?.reason}
-        authenticatorEnabled={portalStatus?.authenticatorEnabled}
         passwordChangesPaused={portalStatus?.passwordChangesPaused}
       />
     );

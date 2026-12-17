@@ -7,7 +7,6 @@ const SystemConfigSchema = new Schema({
   reservedBytes: { type: Number, default: 0, min: 0 },
   portalPaused: { type: Boolean, default: false },
   portalPauseReason: { type: String, trim: true, maxlength: 500, default: '' },
-  authenticatorEnabled: { type: Boolean, default: true },
   passwordChangesPaused: { type: Boolean, default: false },
   passwordWriteVersion: { type: Number },
 }, { timestamps: true });

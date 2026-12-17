@@ -20,14 +20,12 @@ test('login keeps throttling and writes ordered around password verification', a
   assert.match(authRoute, /login:ip:/);
   assert.match(authRoute, /getTrustedClientIp/);
   assert.match(authRoute, /clearRateLimit\(loginRateLimitIdentifier, rateLimitStatus\.account\)/);
-  assert.match(authRoute, /await Promise\.all\(codeAttempt \?/);
   assert.match(authRoute, /\$eq: \['\$lastLoginMonth', currentMonth\]/);
   assert.match(authRoute, /\$add: \[\{ \$ifNull: \['\$monthlyLoginCount', 0\] \}, 1\]/);
   assert.match(authRoute, /\{ updatePipeline: true \}/);
   assert.match(authRoute, /\$dateToString: \{ format: '%Y-%m', date: '\$\$NOW', timezone: PORTAL_TIME_ZONE \}/);
   assert.doesNotMatch(authRoute, /lastLoginAt/);
   assert.match(authRoute, /'_id \+password role isActive name rollNo sessionVersion'/);
-  assert.match(authRoute, /authenticatorLastStep: \{ \$lt: step \}/);
   assert.match(authRoute, /password: verifiedPasswordHash,[\s\S]*?sessionVersion: verifiedSessionVersion/);
   assert.match(authRoute, /LOGIN_PHASE_TIMINGS !== '1'/);
   assert.match(authHelper, /const \[portal, vivaAccessRestricted\] = await Promise\.all/);

@@ -16,24 +16,20 @@ export default function LoginView({
   showDialog,
   portalPaused = false,
   portalPauseReason,
-  authenticatorEnabled = true,
   passwordChangesPaused,
 }: {
   onRegister: () => void;
   showDialog: ShowDialog;
   portalPaused?: boolean;
   portalPauseReason?: string;
-  authenticatorEnabled?: boolean;
   passwordChangesPaused?: boolean;
 }) {
   const [isResetMode, setIsResetMode] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
-  const [usePassword, setUsePassword] = useState(false);
   const [rollNo, setRollNo] = useState('');
   const [blockedRollNo, setBlockedRollNo] = useState('');
   const cooldown = useRetryCountdown();
   const remaining = normalizeRollNo(rollNo) === blockedRollNo ? cooldown.remaining : '';
-  const passwordMode = portalPaused || !authenticatorEnabled || usePassword;
   const canResetPassword = !portalPaused && passwordChangesPaused === false;
 
   const handleLogin = async (event: FormEvent<HTMLFormElement>) => {
@@ -41,16 +37,14 @@ export default function LoginView({
 
     const formData = new FormData(event.currentTarget);
     const loginRollNo = normalizeRollNo(formData.get('rollNo'));
-    const credential = String(formData.get(passwordMode ? 'password' : 'code') || '');
+    const password = String(formData.get('password') || '');
 
     if (isLoading || (loginRollNo === blockedRollNo && cooldown.isWaiting())) return;
 
-    if (!loginRollNo || !credential) {
+    if (!loginRollNo || !password) {
       showDialog({
         title: 'Missing information',
-        message: passwordMode
-          ? 'Enter your roll number and password to continue.'
-          : 'Enter your roll number and authenticator code to continue.',
+        message: 'Enter your roll number and password to continue.',
       });
       return;
     }
@@ -61,7 +55,7 @@ export default function LoginView({
       const result = await signIn('credentials', {
         redirect: false,
         rollNo: loginRollNo,
-        ...(passwordMode ? { password: credential } : { code: credential }),
+        password,
       });
 
       if (result?.error) {
@@ -164,12 +158,11 @@ export default function LoginView({
                   />
                 </div>
 
-                {passwordMode ? <div>
+                <div>
                   <label htmlFor="login-password" className="mb-2 block text-sm font-semibold text-[var(--color-text)]">
                     Password
                   </label>
                   <StyledInput
-                    key="password"
                     icon={Lock}
                     id="login-password"
                     name="password"
@@ -178,44 +171,16 @@ export default function LoginView({
                     placeholder="••••••••"
                     autoComplete="current-password"
                   />
-                </div> : <div>
-                  <label htmlFor="login-code" className="mb-2 block text-sm font-semibold text-[var(--color-text)]">
-                    Authenticator code
-                  </label>
-                  <StyledInput
-                    key="authenticator-code"
-                    icon={Lock}
-                    id="login-code"
-                    name="code"
-                    type="text"
-                    inputMode="numeric"
-                    autoComplete="one-time-code"
-                    pattern="[0-9]{6}"
-                    maxLength={6}
-                    placeholder="Enter the six-digit code"
-                    required
-                  />
-                  <p className="mt-2 text-sm text-[var(--color-text-muted)]">
-                    Staff, first-time setup, or without your app? Use your password.
-                  </p>
-                </div>}
+                </div>
 
-                {!portalPaused && <div className={`flex flex-wrap gap-2 ${authenticatorEnabled ? 'justify-between' : 'justify-end'}`}>
-                  {authenticatorEnabled && <button
-                    type="button"
-                    onClick={() => setUsePassword(!passwordMode)}
-                    disabled={isLoading}
-                    className="text-sm font-semibold text-[var(--color-text-strong)] underline-offset-4 hover:underline"
-                  >
-                    {passwordMode ? 'Use authenticator code' : 'Use password'}
-                  </button>}
-                  {canResetPassword && <button
+                {canResetPassword && <div className="flex justify-end">
+                  <button
                     type="button"
                     onClick={() => setIsResetMode(true)}
                     className="text-sm font-semibold text-[var(--color-text-strong)] underline-offset-4 transition-colors hover:text-[var(--color-accent)] hover:underline"
                   >
                     Forgot password?
-                  </button>}
+                  </button>
                 </div>}
 
                 <button

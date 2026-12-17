@@ -199,7 +199,6 @@ function baseUser({ _id, name, email, rollNo, role, password }) {
     occupiedSlots: 0,
     isActive: true,
     sessionVersion: 0,
-    ...(role === 'student' ? { authenticatorEnrolledAt: FIXED_DATE } : {}),
     monthlyLoginCount: 0,
     lastLoginMonth: '',
     createdAt: FIXED_DATE,

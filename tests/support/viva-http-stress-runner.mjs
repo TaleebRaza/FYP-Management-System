@@ -253,7 +253,6 @@ export async function seedFixture(models, { sessionCount = 50, otherStudentCount
     email: syntheticEmail(`viva-http-${user.key}`),
     rollNo: `HTTP-${String(index + 1).padStart(4, '0')}`,
     password: user.key === 'legacyStudent' ? legacyPassword : password,
-    authenticatorEnrolledAt: user.role === 'student' ? new Date() : undefined,
     program: user.role === 'student' ? 'BSCS' : undefined,
     batch: user.role === 'student' ? 'Fall 2026' : undefined,
   }));

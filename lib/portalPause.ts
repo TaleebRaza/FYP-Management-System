@@ -8,7 +8,6 @@ export const DEFAULT_PORTAL_PAUSE_REASON =
 export type PortalStatus = {
   paused: boolean;
   reason: string;
-  authenticatorEnabled: boolean;
   passwordChangesPaused: boolean;
 };
 
@@ -33,12 +32,11 @@ export async function getPortalPause(): Promise<PortalStatus> {
   const read = (async () => {
     await connectToDatabase();
     const config = await SystemConfig.findOne({ configKey: PORTAL_CONFIG_KEY })
-      .select('portalPaused portalPauseReason authenticatorEnabled passwordChangesPaused')
+      .select('portalPaused portalPauseReason passwordChangesPaused')
       .lean();
     const value = {
       paused: config?.portalPaused === true,
       reason: String(config?.portalPauseReason || DEFAULT_PORTAL_PAUSE_REASON),
-      authenticatorEnabled: config?.authenticatorEnabled !== false,
       passwordChangesPaused: config?.passwordChangesPaused === true,
     };
     if (readGeneration === portalPauseCacheGeneration) {

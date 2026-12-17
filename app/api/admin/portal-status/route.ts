@@ -48,13 +48,11 @@ export async function PATCH(req: NextRequest) {
 
     const json = await readBoundedJson(req, JSON_BODY_LIMITS.control);
     if (!json.ok) return json.response;
-    const body = json.value as { authenticatorEnabled?: unknown; passwordChangesPaused?: unknown } | null;
-    const setting = typeof body?.passwordChangesPaused === 'boolean' && body.authenticatorEnabled === undefined
-      ? { passwordChangesPaused: body.passwordChangesPaused }
-      : typeof body?.authenticatorEnabled === 'boolean' && body.passwordChangesPaused === undefined
-        ? { authenticatorEnabled: body.authenticatorEnabled }
-        : null;
-    if (!setting) return NextResponse.json({ error: 'Choose one setting to update.' }, { status: 400 });
+    const body = json.value as { passwordChangesPaused?: unknown } | null;
+    if (typeof body?.passwordChangesPaused !== 'boolean') {
+      return NextResponse.json({ error: 'Password change status must be paused or active.' }, { status: 400 });
+    }
+    const setting = { passwordChangesPaused: body.passwordChangesPaused };
 
     await SystemConfig.updateOne(
       { configKey: PORTAL_CONFIG_KEY },

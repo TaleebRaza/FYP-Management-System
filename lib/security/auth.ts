@@ -19,7 +19,6 @@ type CurrentUserBase = {
   program?: string;
   batch?: string;
   sessionVersion: number;
-  authenticatorEnrolled: boolean;
 };
 
 export type CurrentUser<ExtraFields extends object = Record<never, never>> =
@@ -28,14 +27,12 @@ export type CurrentUser<ExtraFields extends object = Record<never, never>> =
 const USER_ROLES: UserRole[] = ['admin', 'supervisor', 'student'];
 
 type StudentAccessOptions = {
-  allowUnenrolledStudent?: boolean;
   allowIncompleteProfile?: boolean;
 };
 
 export async function getCurrentUser<ExtraFields extends object = Record<never, never>>(
   req: NextRequest,
-  extraProjection?: string,
-  allowUnenrolledStudent = false
+  extraProjection?: string
 ): Promise<CurrentUser<ExtraFields> | null> {
   if (!isSameOriginMutation(req)) return null;
 
@@ -47,19 +44,15 @@ export async function getCurrentUser<ExtraFields extends object = Record<never, 
   await connectToDatabase();
   const query = User.findOne({ _id: token.id, isActive: true })
     .select('_id role name rollNo sessionVersion')
-    .select('program batch')
-    .select('+authenticatorEnrolledAt');
+    .select('program batch');
   if (extraProjection) query.select(extraProjection);
   const user = await query.lean();
 
   if (!user || !USER_ROLES.includes(user.role as UserRole)) return null;
 
-  const { _id, role, name, rollNo, sessionVersion, authenticatorEnrolledAt, ...extraFields } =
+  const { _id, role, name, rollNo, sessionVersion, ...extraFields } =
     user as unknown as Record<string, unknown>;
   if (Number(token.sessionVersion ?? 0) !== Number(sessionVersion ?? 0)) return null;
-  const authenticatorEnrolled = Boolean(authenticatorEnrolledAt);
-  if (role === 'student' && !authenticatorEnrolled && !allowUnenrolledStudent
-    && (await getPortalPause()).authenticatorEnabled) return null;
   return {
     ...extraFields,
     id: String(_id),
@@ -67,7 +60,6 @@ export async function getCurrentUser<ExtraFields extends object = Record<never, 
     name: String(name || '').trim(),
     rollNo: String(rollNo || '').trim(),
     sessionVersion: Number(sessionVersion ?? 0),
-    authenticatorEnrolled,
   } as CurrentUser<ExtraFields>;
 }
 
@@ -75,9 +67,9 @@ export async function requireCurrentUser<ExtraFields extends object = Record<nev
   req: NextRequest,
   allowedRoles?: UserRole[],
   extraProjection?: string,
-  { allowUnenrolledStudent, allowIncompleteProfile }: StudentAccessOptions = {}
+  { allowIncompleteProfile }: StudentAccessOptions = {}
 ): Promise<CurrentUser<ExtraFields> | null> {
-  const currentUser = await getCurrentUser<ExtraFields>(req, extraProjection, allowUnenrolledStudent);
+  const currentUser = await getCurrentUser<ExtraFields>(req, extraProjection);
   if (!currentUser) return null;
   if (currentUser.role === 'student' && !allowIncompleteProfile
     && (!hasStudentName(currentUser.name, currentUser.rollNo)

@@ -28,16 +28,6 @@ const UserSchema = new Schema({
   occupiedSlots: { type: Number, default: 0, min: 0 },
   isActive: { type: Boolean, default: true },
   sessionVersion: { type: Number, default: 0, min: 0 },
-  authenticatorEnrolledAt: { type: Date, select: false },
-  authenticatorSecret: { type: String, select: false },
-  authenticatorLastStep: { type: Number, select: false },
-  pendingAuthenticator: {
-    type: new Schema({
-      secret: String, expiresAt: Date, sessionVersion: Number,
-    }, { _id: false }),
-    select: false,
-  },
-
   monthlyLoginCount: { type: Number, default: 0 },
   lastLoginMonth: { type: String, default: '' },
 

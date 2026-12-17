@@ -183,8 +183,6 @@ export async function consumeRateLimitDimensions(
     allowed: account.allowed && (ip?.allowed ?? true),
     account,
     ip,
-    accountKey,
-    ipKey,
     resetAt: Math.max(account.allowed ? 0 : account.resetAt, ip && !ip.allowed ? ip.resetAt : 0),
   };
 }

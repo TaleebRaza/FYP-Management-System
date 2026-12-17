@@ -304,14 +304,6 @@ Key protections include:
 
 The platform separates permissions between students, supervisors, and administrators to ensure that users only access the features and records relevant to their role.
 
-### Student authenticator configuration
-
-Set `AUTHENTICATOR_ENCRYPTION_KEY` to a 64-character hexadecimal secret before deploying
-student authenticator sign-in or exercising enrollment locally. Generate it with
-`openssl rand -hex 32` and store it separately from MongoDB and `NEXTAUTH_SECRET`.
-Keep the key stable across deployments. If it is lost, students will need to sign
-in with their password and replace their authenticator setup.
-
 ### Local Viva verification
 
 Viva integration tests use a local, disposable MongoDB replica-set database because the workflow relies on transactions. They seed fake data only and remove the target database when complete.
